@@ -4907,11 +4907,7 @@ var GitSyncPlugin = class extends import_obsidian3.Plugin {
       });
     });
     const rect = (_a = editor.containerEl) == null ? void 0 : _a.getBoundingClientRect();
-    if (rect) {
-      menu.showAtPosition({ x: rect.right - 100, y: rect.top + 50 });
-    } else {
-      menu.showAtMouseEvent(new MouseEvent("click"));
-    }
+    menu.showAtMouseEvent(rect ? new MouseEvent("click", { clientX: rect.right - 100, clientY: rect.top + 50 }) : new MouseEvent("click"));
   }
   async syncCurrentFileToRemote(file) {
     if (!this.settings.githubToken || !this.settings.repositoryUrl) {
@@ -5107,7 +5103,7 @@ var GitSyncPlugin = class extends import_obsidian3.Plugin {
   async createFileInVault(path, content) {
     const folderPath = path.substring(0, path.lastIndexOf("/"));
     if (folderPath && !this.app.vault.getAbstractFileByPath(folderPath)) {
-      await this.app.vault.createFolder(folderPath);
+      await this.app.vault.adapter.mkdir(folderPath);
     }
     const existingFile = this.app.vault.getAbstractFileByPath(path);
     if (existingFile instanceof import_obsidian3.TFile) {
@@ -5301,9 +5297,7 @@ var GitSyncPlugin = class extends import_obsidian3.Plugin {
       });
     });
     const rect = (_a = this.statusBarEl) == null ? void 0 : _a.getBoundingClientRect();
-    if (rect) {
-      menu.showAtPosition({ x: rect.left, y: rect.top - 10 });
-    }
+    menu.showAtMouseEvent(rect ? new MouseEvent("click", { clientX: rect.left, clientY: rect.top - 10 }) : new MouseEvent("click"));
   }
   formatDate(date) {
     const now = new Date();
@@ -5475,10 +5469,7 @@ var GitSyncPlugin = class extends import_obsidian3.Plugin {
       });
       const dirPath = localPath.substring(0, localPath.lastIndexOf("/"));
       if (dirPath) {
-        try {
-          await this.app.vault.createFolder(dirPath);
-        } catch (error) {
-        }
+        await this.app.vault.adapter.mkdir(dirPath);
       }
       const arrayBuffer = await file.arrayBuffer();
       await this.app.vault.createBinary(localPath, arrayBuffer);
@@ -5503,10 +5494,7 @@ var GitSyncPlugin = class extends import_obsidian3.Plugin {
       });
       const dirPath = localPath.substring(0, localPath.lastIndexOf("/"));
       if (dirPath) {
-        try {
-          await this.app.vault.createFolder(dirPath);
-        } catch (error) {
-        }
+        await this.app.vault.adapter.mkdir(dirPath);
       }
       const arrayBuffer = await file.arrayBuffer();
       await this.app.vault.createBinary(localPath, arrayBuffer);
@@ -5524,7 +5512,7 @@ var GitSyncSettingTab = class extends import_obsidian3.PluginSettingTab {
   display() {
     const { containerEl } = this;
     containerEl.empty();
-    containerEl.createEl("h2", { text: t("settings.title") });
+    new import_obsidian3.Setting(containerEl).setName(t("settings.title")).setHeading();
     new import_obsidian3.Setting(containerEl).setName(t("settings.language.name")).setDesc(t("settings.language.desc")).addDropdown((dropdown) => {
       const languages = getSupportedLanguages();
       languages.forEach((lang) => {
@@ -5585,20 +5573,14 @@ var GitSyncSettingTab = class extends import_obsidian3.PluginSettingTab {
       this.plugin.settings.showRibbonIcon = value;
       await this.plugin.saveSettings();
     }));
-    containerEl.createEl("h2", {
-      text: t("settings.image.section.title"),
-      cls: "git-sync-section-title"
-    });
+    new import_obsidian3.Setting(containerEl).setName(t("settings.image.section.title")).setHeading();
     new import_obsidian3.Setting(containerEl).setName(t("settings.image.enable.name")).setDesc(t("settings.image.enable.desc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.enableImageProcessing).onChange(async (value) => {
       this.plugin.settings.enableImageProcessing = value;
       await this.plugin.saveSettings();
       this.display();
     }));
     if (this.plugin.settings.enableImageProcessing) {
-      containerEl.createEl("h3", {
-        text: t("settings.cos.provider.section.title"),
-        cls: "git-sync-subsection-title"
-      });
+      new import_obsidian3.Setting(containerEl).setName(t("settings.cos.provider.section.title")).setHeading();
       new import_obsidian3.Setting(containerEl).setName(t("settings.cos.provider.name")).setDesc(t("settings.cos.provider.desc")).addDropdown((dropdown) => {
         dropdown.addOption("aliyun", t("settings.cos.provider.aliyun"));
         dropdown.addOption("tencent", t("settings.cos.provider.tencent"));
@@ -5686,10 +5668,7 @@ var GitSyncSettingTab = class extends import_obsidian3.PluginSettingTab {
           button.setDisabled(false);
         }
       }));
-      containerEl.createEl("h3", {
-        text: t("settings.image.upload.section.title"),
-        cls: "git-sync-subsection-title"
-      });
+      new import_obsidian3.Setting(containerEl).setName(t("settings.image.upload.section.title")).setHeading();
       new import_obsidian3.Setting(containerEl).setName(t("settings.cos.keep.local.name")).setDesc(t("settings.cos.keep.local.desc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.keepLocalImages).onChange(async (value) => {
         this.plugin.settings.keepLocalImages = value;
         await this.plugin.saveSettings();
@@ -5706,13 +5685,12 @@ var GitSyncSettingTab = class extends import_obsidian3.PluginSettingTab {
         await this.plugin.saveSettings();
       }));
     }
-    containerEl.createEl("h2", {
-      text: t("settings.danger.zone.title"),
-      cls: "danger-zone"
-    });
+    new import_obsidian3.Setting(containerEl).setName(t("settings.danger.zone.title")).setHeading();
     new import_obsidian3.Setting(containerEl).setName(t("settings.init.name")).setDesc(t("settings.init.desc")).addButton((button) => {
       const isVaultEmpty = this.isVaultEmpty();
-      button.setButtonText(t("settings.init.button")).setDisabled(!isVaultEmpty).onClick(async () => {
+      button.setButtonText(t("settings.init.button"));
+      button.setDisabled(!isVaultEmpty);
+      button.onClick(async () => {
         if (!this.plugin.settings.githubToken || !this.plugin.settings.repositoryUrl) {
           new import_obsidian3.Notice(t("notice.config.required"));
           return;
@@ -5788,10 +5766,7 @@ var GitSyncSettingTab = class extends import_obsidian3.PluginSettingTab {
         new import_obsidian3.Notice(t("notice.cache.clear.error"));
       }
     }));
-    containerEl.createEl("h2", {
-      text: t("settings.sponsor.section.title"),
-      cls: "sponsor"
-    });
+    new import_obsidian3.Setting(containerEl).setName(t("settings.sponsor.section.title")).setHeading();
     const sponsorSection = containerEl.createEl("div", { cls: "setting-item" });
     const sponsorInfo = sponsorSection.createEl("div", { cls: "setting-item-info" });
     sponsorInfo.createEl("div", {

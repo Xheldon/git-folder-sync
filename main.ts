@@ -177,12 +177,9 @@ export default class GitSyncPlugin extends Plugin {
 		});
 
 		const rect = (editor as ExtendedEditor).containerEl?.getBoundingClientRect();
-		if (rect) {
-			menu.showAtPosition({ x: rect.right - 100, y: rect.top + 50 });
-		} else {
-					// If unable to get editor position, show at mouse position
-		menu.showAtMouseEvent(new MouseEvent('click'));
-		}
+		menu.showAtMouseEvent(rect
+			? new MouseEvent('click', { clientX: rect.right - 100, clientY: rect.top + 50 })
+			: new MouseEvent('click'));
 	}
 
 	async syncCurrentFileToRemote(file: TFile): Promise<void> {
@@ -410,7 +407,7 @@ export default class GitSyncPlugin extends Plugin {
 	private async createFileInVault(path: string, content: string): Promise<void> {
 		const folderPath = path.substring(0, path.lastIndexOf('/'));
 		if (folderPath && !this.app.vault.getAbstractFileByPath(folderPath)) {
-			await this.app.vault.createFolder(folderPath);
+			await this.app.vault.adapter.mkdir(folderPath);
 		}
 
 		const existingFile = this.app.vault.getAbstractFileByPath(path);
@@ -661,9 +658,9 @@ export default class GitSyncPlugin extends Plugin {
 
 		// Show menu near status bar button
 		const rect = this.statusBarEl?.getBoundingClientRect();
-		if (rect) {
-			menu.showAtPosition({ x: rect.left, y: rect.top - 10 });
-		}
+		menu.showAtMouseEvent(rect
+			? new MouseEvent('click', { clientX: rect.left, clientY: rect.top - 10 })
+			: new MouseEvent('click'));
 	}
 
 	private formatDate(date: Date): string {
@@ -898,16 +895,12 @@ export default class GitSyncPlugin extends Plugin {
 			// Create directory if it doesn't exist
 			const dirPath = localPath.substring(0, localPath.lastIndexOf('/'));
 			if (dirPath) {
-				try {
-					await this.app.vault.createFolder(dirPath);
-				} catch (error) {
-					// Folder might already exist, ignore error
-				}
+				await this.app.vault.adapter.mkdir(dirPath);
 			}
 
 			// Convert File to ArrayBuffer
 			const arrayBuffer = await file.arrayBuffer();
-			
+
 			// Save file to vault
 			await this.app.vault.createBinary(localPath, arrayBuffer);
 
@@ -937,19 +930,15 @@ export default class GitSyncPlugin extends Plugin {
 			// Create directory if it doesn't exist
 			const dirPath = localPath.substring(0, localPath.lastIndexOf('/'));
 			if (dirPath) {
-				try {
-					await this.app.vault.createFolder(dirPath);
-				} catch (error) {
-					// Folder might already exist, ignore error
-				}
+				await this.app.vault.adapter.mkdir(dirPath);
 			}
 
 			// Convert File to ArrayBuffer
 			const arrayBuffer = await file.arrayBuffer();
-			
+
 			// Save file to vault
 			await this.app.vault.createBinary(localPath, arrayBuffer);
-			
+
 			debugLog('Local image copy saved:', localPath);
 		} catch (error) {
 			console.warn('Failed to save local image copy:', error);
@@ -968,7 +957,7 @@ class GitSyncSettingTab extends PluginSettingTab {
 	display(): void {
 		const { containerEl } = this;
 		containerEl.empty();
-		containerEl.createEl('h2', { text: t('settings.title') });
+		new Setting(containerEl).setName(t('settings.title')).setHeading();
 
 		// Language setting - put at the beginning
 		new Setting(containerEl)
@@ -1037,7 +1026,7 @@ class GitSyncSettingTab extends PluginSettingTab {
 
 					// Set loading state
 					button.setButtonText(t('settings.test.url.loading'));
-					button.setDisabled(true);
+					(button as any).setDisabled(true);
 
 					try {
 						debugLog('=== Testing GitHub Connection ===');
@@ -1059,7 +1048,7 @@ class GitSyncSettingTab extends PluginSettingTab {
 					} finally {
 						// Reset button state
 						button.setButtonText(t('settings.test.url.button'));
-						button.setDisabled(false);
+						(button as any).setDisabled(false);
 					}
 				}));
 
@@ -1075,10 +1064,7 @@ class GitSyncSettingTab extends PluginSettingTab {
 				}));
 
 		// Image processing main section
-		containerEl.createEl('h2', { 
-			text: t('settings.image.section.title'),
-			cls: 'git-sync-section-title' 
-		});
+		new Setting(containerEl).setName(t('settings.image.section.title')).setHeading();
 
 		// Enable image processing toggle
 		new Setting(containerEl)
@@ -1096,10 +1082,7 @@ class GitSyncSettingTab extends PluginSettingTab {
 		// Only show image processing settings if enabled
 		if (this.plugin.settings.enableImageProcessing) {
 			// Cloud provider settings subsection
-			containerEl.createEl('h3', { 
-				text: t('settings.cos.provider.section.title'),
-				cls: 'git-sync-subsection-title' 
-			});
+			new Setting(containerEl).setName(t('settings.cos.provider.section.title')).setHeading();
 
 			// Cloud storage provider
 			new Setting(containerEl)
@@ -1239,7 +1222,7 @@ class GitSyncSettingTab extends PluginSettingTab {
 
 						// Set loading state
 						button.setButtonText(t('settings.cos.test.loading'));
-						button.setDisabled(true);
+						(button as any).setDisabled(true);
 
 						try {
 							const cosConfig = {
@@ -1265,15 +1248,12 @@ class GitSyncSettingTab extends PluginSettingTab {
 							new Notice(t('cos.test.failed', { error: error.message }));
 						} finally {
 							button.setButtonText(t('settings.cos.test.button'));
-							button.setDisabled(false);
+							(button as any).setDisabled(false);
 						}
 					}));
 
 			// Image upload settings subsection
-			containerEl.createEl('h3', { 
-				text: t('settings.image.upload.section.title'),
-				cls: 'git-sync-subsection-title' 
-			});
+			new Setting(containerEl).setName(t('settings.image.upload.section.title')).setHeading();
 
 			// Keep images locally
 			new Setting(containerEl)
@@ -1318,10 +1298,7 @@ class GitSyncSettingTab extends PluginSettingTab {
 
 
 		// Danger zone title
-		containerEl.createEl('h2', { 
-			text: t('settings.danger.zone.title'),
-			cls: 'danger-zone'
-		});
+		new Setting(containerEl).setName(t('settings.danger.zone.title')).setHeading();
 
 		// Initialize repository
 		new Setting(containerEl)
@@ -1330,16 +1307,16 @@ class GitSyncSettingTab extends PluginSettingTab {
 			.addButton(button => {
 				const isVaultEmpty = this.isVaultEmpty();
 				button
-					.setButtonText(t('settings.init.button'))
-					.setDisabled(!isVaultEmpty)
-					.onClick(async () => {
+					.setButtonText(t('settings.init.button'));
+				(button as any).setDisabled(!isVaultEmpty);
+				button.onClick(async () => {
 						if (!this.plugin.settings.githubToken || !this.plugin.settings.repositoryUrl) {
 							new Notice(t('notice.config.required'));
 							return;
 						}
 
 						button.setButtonText(t('settings.init.loading'));
-						button.setDisabled(true);
+						(button as any).setDisabled(true);
 						
 						try {
 							const result = await this.plugin.initializeRepository();
@@ -1352,7 +1329,7 @@ class GitSyncSettingTab extends PluginSettingTab {
 							new Notice(t('notice.init.error'));
 						} finally {
 							button.setButtonText(t('settings.init.button'));
-							button.setDisabled(!this.isVaultEmpty());
+							(button as any).setDisabled(!this.isVaultEmpty());
 						}
 					});
 				
@@ -1375,7 +1352,7 @@ class GitSyncSettingTab extends PluginSettingTab {
 					}
 
 					button.setButtonText(t('settings.sync.remote.to.local.loading'));
-					button.setDisabled(true);
+					(button as any).setDisabled(true);
 					
 					try {
 						const result = await this.plugin.forceSyncRemoteToLocal();
@@ -1388,7 +1365,7 @@ class GitSyncSettingTab extends PluginSettingTab {
 						new Notice(t('notice.sync.error'));
 					} finally {
 						button.setButtonText(t('settings.sync.remote.to.local.button'));
-						button.setDisabled(false);
+						(button as any).setDisabled(false);
 					}
 				}));
 
@@ -1406,7 +1383,7 @@ class GitSyncSettingTab extends PluginSettingTab {
 					}
 
 					button.setButtonText(t('settings.sync.local.to.remote.loading'));
-					button.setDisabled(true);
+					(button as any).setDisabled(true);
 					
 					try {
 						const result = await this.plugin.forceSyncLocalToRemote();
@@ -1419,7 +1396,7 @@ class GitSyncSettingTab extends PluginSettingTab {
 						new Notice(t('notice.sync.error'));
 					} finally {
 						button.setButtonText(t('settings.sync.local.to.remote.button'));
-						button.setDisabled(false);
+						(button as any).setDisabled(false);
 					}
 				}));
 
@@ -1440,10 +1417,7 @@ class GitSyncSettingTab extends PluginSettingTab {
 				}));
 
 		// Sponsor title
-		containerEl.createEl('h2', { 
-			text: t('settings.sponsor.section.title'),
-			cls: 'sponsor'
-		});
+		new Setting(containerEl).setName(t('settings.sponsor.section.title')).setHeading();
 
 		// Sponsor section
 		const sponsorSection = containerEl.createEl('div', { cls: 'setting-item' });
